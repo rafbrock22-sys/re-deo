@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>RE-DEO - Servidor Global con Borrado</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Courier New', monospace; image-rendering: pixelated; }
+        body { margin: 0; background: #a9c6f5; padding-bottom: 120px; display: flex; justify-content: center; }
+        
+        .window-container { width: 100%; max-width: 1000px; background: #e1ecf9; min-height: 100vh; border: 4px solid #000; position: relative; display: flex; flex-direction: column; }
+        .os-header { background: #ece9d8; border-bottom: 4px solid #000; padding: 8px; font-size: 12px; font-weight: bold; display: flex; justify-content: space-between; color: #000; }
+        
+        .top-navbar { background: linear-gradient(180deg, #518be1, #2558a6); padding: 12px; display: flex; gap: 6px; border-bottom: 4px solid #000; }
+        .search-input { flex: 1; padding: 10px; border: 3px solid #000; border-radius: 4px; font-weight: bold; }
+        .search-btn { background: #f7e61c; border: 3px solid #000; padding: 0 16px; font-weight: bold; border-radius: 4px; cursor: pointer; }
+        
+        .branding-header { background: #fff; padding: 15px; display: flex; flex-direction: column; align-items: center; border-bottom: 3px solid #000; }
+        .redeo-logo-box { position: relative; width: 140px; height: 140px; margin-bottom: 10px; }
+        .world-bg { position: absolute; width: 140px; height: 140px; border-radius: 50%; border: 4px solid #000; background: radial-gradient(circle, #4de2a6, #163f91); }
+        
+        .sad-face { position: absolute; top: 10px; left: 48px; width: 40px; height: 40px; background: #f7e61c; border: 3px solid #000; border-radius: 50%; z-index: 3; }
+        .sad-face::before { content: ''; position: absolute; top: 10px; left: 8px; width: 5px; height: 6px; background: #000; box-shadow: 14px 0 0 #000; }
+        .sad-face::after { content: ''; position: absolute; bottom: 8px; left: 10px; width: 14px; height: 4px; background: #000; }
+        
+        .pixel-cam { position: absolute; width: 80px; height: 60px; background: #999; border: 4px solid #000; right: -10px; top: 40px; transform: rotate(-15deg); z-index: 4; }
+        
+        .title-area h1 { margin: 0; font-size: 28px; color: #1a3e75; font-style: italic; text-align: center; }
+        
+        .workspace { display: flex; flex-direction: column; flex: 1; }
+        .sidebar-panel { background: #fff; padding: 12px; border-bottom: 4px solid #000; }
+        .page-body { padding: 12px; flex: 1; }
+
+        @media (min-width: 768px) {
+            .workspace { flex-direction: row; }
+            .sidebar-panel { width: 320px; border-bottom: none; border-right: 4px solid #000; }
+            .page-body { flex: 1; overflow-y: auto; height: calc(100vh - 300px); }
+        }
+        
+        .auth-step { display: flex; flex-direction: column; gap: 8px; background: #f0f4f8; padding: 10px; border: 2px solid #000; margin-bottom: 8px; }
+        .auth-row { display: flex; gap: 6px; align-items: center; }
+        .auth-input { flex: 1; padding: 8px; border: 2px solid #000; font-size: 13px; font-family: monospace; background: #fff; color: #000; }
+        .auth-btn { background: #f7e61c; color: #000; border: 2px solid #000; padding: 8px 12px; font-weight: bold; cursor: pointer; font-size: 13px; box-shadow: 2px 2px 0px #000; }
+        
+        .custom-file-input { width: 100%; font-family: monospace; font-size: 11px; padding: 6px; border: 2px dashed #000; background: #fff; }
+        .status-bar { font-size: 11px; font-weight: bold; margin-top: 4px; display: flex; align-items: center; gap: 5px; }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #d9534f; }
+        .status-dot.online { background: #5cb85c; }
+
+        .main-content { background: white; border: 3px solid #000; padding: 12px; min-height: 250px; }
+        .error-message-box { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 10px; text-align: center; background: #fff5f5; border: 3px dashed #d9534f; color: #d9534f; font-size: 15px; font-weight: bold; }
+        
+        .video-grid { display: grid; grid-template-columns: 1fr; gap: 15px; }
+        @media (min-width: 600px) { .video-grid { grid-template-columns: 1fr 1fr; } }
+        
+        .video-card { background: #f4f8fd; border: 3px solid #000; border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+        .video-player-container { width: 100%; background: #000; display: flex; justify-content: center; align-items: center; border-bottom: 3px solid #000; }
+        .video-player-container video { width: 100%; max-height: 200px; display: block; background: #000; }
+        
+        .video-info { padding: 10px; background: #fff; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+        .video-title { margin: 0 0 4px 0; font-size: 14px; color: #1a3e75; font-weight: bold; }
+        .video-author { margin: 0; font-size: 11px; color: #555; }
+        
+        .delete-btn { background: #ff4d4d; color: white; border: 2px solid #000; font-family: monospace; font-size: 11px; font-weight: bold; padding: 4px 8px; cursor: pointer; margin-top: 8px; border-radius: 3px; width: fit-content; align-self: flex-end; box-shadow: 1px 1px 0px #000; }
+        .delete-btn:active { transform: translate(1px, 1px); box-shadow: 0px 0px 0px #000; }
+
+        .bottom-actions-grid { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 1000px; background: #222; border-top: 4px solid #000; padding: 10px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; z-index: 100; }
+        .retro-tile-btn { background: #ccc; border: 3px solid #000; border-radius: 4px; padding: 8px 2px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; cursor: pointer; position: relative; font-weight: bold; font-size: 12px; min-height: 75px; color: #000; }
+        .led-indicator { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; background: #555; border: 1px solid #000; border-radius: 50%; }
+        .retro-tile-btn.active .led-indicator { background: #00ff00; box-shadow: 0 0 6px #00ff00; }
+        .counter-lbl { font-size: 9px; background: #000; color: #fff; padding: 1px 4px; margin-top: 3px; border-radius: 2px; }
+    </style>
+</head>
+<body>
+    <div class="window-container">
+        <div class="os-header"><div>File | Options | Help</div><div>🌐 Redeo Global v8.0</div></div>
+        
+        <div class="top-navbar">
+            <input type="text" id="searchInput" class="search-input" placeholder="Buscar video...">
+            <button class="search-btn" onclick="searchVideos()">🔍 Buscar</button>
+        </div>
+        
+        <div class="branding-header">
+            <div class="redeo-logo-box">
+                <div class="world-bg"></div>
+                <div class="sad-face"></div>
+                <div class="pixel-cam"></div>
+            </div>
+            <div class="title-area"><h1>RE-DEO</h1></div>
+        </div>
+        
+        <div class="workspace">
+            <div class="sidebar-panel">
+                <h3 style="margin-top:0; font-size:14px;">🎛️ Servidor Híbrido Libre</h3>
+                <div class="auth-step">
+                    <div class="auth-row">
+                        <input type="text" id="channelNameInput" class="auth-input" placeholder="Tu Canal...">
+                        <button class="auth-btn" style="background:#4285F4; color:#fff;" onclick="handleDirectLogin()">Login</button>
+                    </div>
+                    <div class="status-bar"><div class="status-dot" id="statusDot"></div><span id="statusText">Invitado</span></div>
+                </div>
+                <div class="auth-step">
+                    <input type="text" id="videoTitleInput" class="auth-input" placeholder="Título...">
+                    <input type="file" id="fileChooser" class="custom-file-input" accept="video/*" onchange="fileSelected()">
+                    <button class="auth-btn" id="uploadBtn" style="width:100%; margin-top:4px;" onclick="handleDirectUpload()">↑ Publicar Video</button>
+                </div>
+            </div>
+            <div class="page-body"><div class="main-content"><div id="videoGrid"></div></div></div>
+        </div>
+        
+        <div class="bottom-actions-grid">
+            <button class="retro-tile-btn" id="btn-like" onclick="actionLike()"><div class="led-indicator"></div><span>👍 Like</span><span class="counter-lbl" id="like-count">0</span></button>
+            <button class="retro-tile-btn" id="btn-sub" onclick="actionSub()"><div class="led-indicator"></div><span>🔔 SUB</span><span class="counter-lbl" id="sub-txt">NO</span></button>
+            <button class="retro-tile-btn" id="btn-wa" onclick="actionWA()"><div class="led-indicator"></div><span>💬 WhatsApp</span></button>
+            <button class="retro-tile-btn" id="btn-ig" onclick="actionIG()"><div class="led-indicator"></div><span>📸 Instagram</span></button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        // Añadimos "doc" y "deleteDoc" para poder borrar desde Firestore
+        import { initializeFirestore, collection, addDoc, onSnapshot, query, orderBy, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAdzPhQ0ou-VHqDFzt6PanSIzdYODsUSfE",
+            authDomain: "re-deo.firebaseapp.com",
+            projectId: "re-deo",
+            storageBucket: "re-deo.firebasestorage.app",
+            messagingSenderId: "711040991284",
+            appId: "1:711040991284:web:cd65b391fa6caef04aca61"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+
+        const CLOUD_NAME = "dpcie9spd"; 
+        const UPLOAD_PRESET = "redeo_preset";
+
+        let videosArray = [];
+        let channelName = "";
+        let isLoggedIn = false;
+        let selectedVideoFile = null;
+
+        // Escucha en tiempo real de la base de datos (Trae el ID único del documento)
+        const q = query(collection(db, "videos"), orderBy("timestamp", "desc"));
+        onSnapshot(q, (snapshot) => {
+            videosArray = [];
+            snapshot.forEach((documento) => { 
+                let dataVideo = documento.data();
+                dataVideo.id = documento.id; // Guardamos el ID para saber cuál borrar
+                videosArray.push(dataVideo); 
+            });
+            renderVideos(videosArray);
+        });
+
+        window.handleDirectLogin = function() {
+            const input = document.getElementById('channelNameInput').value.trim();
+            if(!input) return alert("Escribe un nombre de canal.");
+            channelName = input;
+            isLoggedIn = true;
+            localStorage.setItem('redeo_channel_global', channelName);
+            activarInterfazLogueada();
+            renderVideos(videosArray); // Re-renderizar para mostrar botones de borrado si aplican
+        }
+
+        function activarInterfazLogueada() {
+            document.getElementById('statusDot').className = "status-dot online";
+            document.getElementById('statusText').innerText = "Canal: " + channelName;
+            document.getElementById('channelNameInput').value = channelName;
+            document.getElementById('channelNameInput').disabled = true;
+        }
+
+        window.fileSelected = function() {
+            const fileChooser = document.getElementById('fileChooser');
+            if (fileChooser.files.length > 0) { selectedVideoFile = fileChooser.files[0]; }
+        }
+
+        window.handleDirectUpload = async function() {
+            if(!isLoggedIn) return alert("Inicia sesión primero.");
+            const titleInput = document.getElementById('videoTitleInput');
+            const fileChooser = document.getElementById('fileChooser');
+            const uploadBtn = document.getElementById('uploadBtn');
+            const title = titleInput.value.trim();
+            
+            if(!title) return alert("Escribe un título.");
+            if(!selectedVideoFile) return alert("Elige tu video.");
+            
+            try {
+                uploadBtn.innerText = "☁️ Subiendo a la nube...";
+                uploadBtn.disabled = true;
+
+                const formData = new FormData();
+                formData.append('file', selectedVideoFile);
+                formData.append('upload_preset', UPLOAD_PRESET);
+                formData.append('resource_type', 'video'); 
+
+                const response = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/video/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+                if (!data.secure_url) throw new Error("Error en URL");
+
+                uploadBtn.innerText = "📌 Indexando en Re-Deo...";
+
+                await addDoc(collection(db, "videos"), {
+                    title: title,
+                    author: channelName,
+                    videoSrc: data.secure_url,
+                    timestamp: Date.now()
+                });
+
+                titleInput.value = "";
+                fileChooser.value = "";
+                selectedVideoFile = null;
+                alert("¡Video publicado con éxito!");
+            } catch (error) {
+                console.error(error);
+                alert("Detalle en la red de video. Comprueba que el archivo sea un video estándar.");
+            } finally {
+                uploadBtn.innerText = "↑ Publicar Video";
+                uploadBtn.disabled = false;
+            }
+        }
+
+        // Nueva función global para eliminar el video de la base de datos global
+        window.borrarVideoGlobal = async function(idDocumento, autorVideo) {
+            if (channelName !== autorVideo) {
+                return alert("No tienes permisos para borrar este video.");
+            }
+            
+            if (confirm("¿Seguro que quieres eliminar este video de Re-Deo?")) {
+                try {
+                    await deleteDoc(doc(db, "videos", idDocumento));
+                    alert("Video eliminado del servidor global.");
+                } catch (error) {
+                    console.error("Error al borrar:", error);
+                    alert("No se pudo borrar el video.");
+                }
+            }
+        }
+
+        window.searchVideos = function() {
+            const q = document.getElementById('searchInput').value.toLowerCase().trim();
+            if (!q) { renderVideos(videosArray); }
+            else { renderVideos(videosArray.filter(v => v.title.toLowerCase().includes(q))); }
+        }
+
+        window.onload = () => {
+            const canalGuardado = localStorage.getItem('redeo_channel_global');
+            if (canalGuardado) { channelName = canalGuardado; isLoggedIn = true; activarInterfazLogueada(); }
+        };
+
+        // Renderizado dinámico con filtro de autor para el botón de borrar
+        window.renderVideos = function(data) {
+            const grid = document.getElementById('videoGrid'); grid.innerHTML = '';
+            if(data.length === 0) { grid.innerHTML = `<div class="error-message-box"><div>❌🦔</div><div>Ups, no hay Videos, Error xd.</div></div>`; return; }
+            
+            const container = document.createElement('div'); 
+            container.className = 'video-grid';
+            
+            data.forEach(v => {
+                // Comprobamos si el usuario actual es dueño del video
+                const esDueño = (isLoggedIn && channelName === v.author);
+                const botonBorrar = esDueño ? `<button class="delete-btn" onclick="borrarVideoGlobal('${v.id}', '${v.author}')">🗑️ Eliminar</button>` : '';
+
+                container.innerHTML += `
+                    <div class="video-card">
+                        <div class="video-player-container">
+                            <video src="${v.videoSrc}" controls playsinline></video>
+                        </div>
+                        <div class="video-info">
+                            <div>
+                                <h4 class="video-title">${v.title}</h4>
+                                <p class="video-author">👤 Canal: ${v.author}</p>
+                            </div>
+                            ${botonBorrar}
+                        </div>
+                    </div>`;
+            });
+            grid.appendChild(container);
+        }
+    </script>
+
+    <script>
+        let likes = 0; let isSubbed = false;
+        function actionLike() { likes++; document.getElementById('like-count').innerText = likes; document.getElementById('btn-like').classList.add('active'); }
+        function actionSub() { isSubbed = !isSubbed; const btn = document.getElementById('btn-sub'); const txt = document.getElementById('sub-txt'); if(isSubbed) { btn.classList.add('active'); txt.innerText = "¡SÍ!"; } else { btn.classList.remove('active'); txt.innerText = "NO"; } }
+        function actionWA() { document.getElementById('btn-wa').classList.add('active'); window.location.href = "https://api.whatsapp.com/send?text=¡Mira%20RE-DEO!"; }
+        function actionIG() { document.getElementById('btn-ig').classList.add('active'); window.location.href = "https://www.instagram.com/"; }
+    </script>
+</body>
+</html>
+
